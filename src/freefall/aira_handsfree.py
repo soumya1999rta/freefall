@@ -34,10 +34,16 @@ RATE = 24000
 FOLLOW_S = 8.0
 IDLE_UNLOAD_S = 5 * 60
 
+# How Parakeet writes her name (measured 2026-12-17 with four Mac voices): said "Eye-ra" it writes Ira or Aira; said
+# "Air-a" it writes Era or Error. Those two are ordinary words, so they count only right before a comma, the way one
+# addresses her ("Error, open Notes."): reading an error aloud ("Error. Please restart.") never starts anything, and
+# they never arm her alone.
+_HEY = r"(?:(?:hey|hi|hello|ok|okay|oh)[\s,]+)?"
 WAKE = re.compile(
-    r"^\s*(?:(?:hey|hi|hello|ok|okay|oh)[\s,]+)?(?:aira|ayra|aira's|aera|eira|ayira|aaira|ira|irah|aira\.)(?![a-z])[\s,.!?:;-]*",
+    r"^\s*" + _HEY + r"(?:aira|ayra|aera|eira|ayira|aaira|ira|irah|iyra)(?![a-z'])[\s,.!?:;-]*",
     re.IGNORECASE,
 )
+WAKE_WEAK = re.compile(r"^\s*" + _HEY + r"(?:era|error|erra)\s*,\s*", re.IGNORECASE)
 
 
 def settings(path: Path = SETTINGS) -> dict:
@@ -51,9 +57,11 @@ def settings(path: Path = SETTINGS) -> dict:
 def wake_split(text: str) -> tuple[bool, str]:
     """(called her, the request after her name)."""
     m = WAKE.match(text)
-    if not m:
-        return False, ""
-    return True, text[m.end() :].strip()
+    if m:
+        return True, text[m.end() :].strip()
+    m = WAKE_WEAK.match(text)
+    rest = text[m.end() :].strip() if m else ""
+    return bool(rest), rest
 
 
 def big_aira_listening(path: Path = BIG_AIRA_MIC, now: Callable[[], float] = time.time) -> bool:

@@ -101,6 +101,7 @@ public struct BuddyView: View {
             if state == .thinking {
                 ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(DropShape())
             }
+            AiraFace(state: state)  // AIRA: her face in the circle (AiraFace.swift)
             Ellipse().fill(.white.opacity(0.35)).frame(width: 9, height: 6)
                 .rotationEffect(.degrees(-45)).position(x: 12.5, y: 12.5)
             if Theme.Accessibility.increaseContrast {

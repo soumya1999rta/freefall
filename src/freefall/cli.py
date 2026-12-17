@@ -129,6 +129,9 @@ def _key_vendor(spec: str) -> str | None:
         "whisper-local",
         "chatgpt",
         "codex",
+        "aira",  # AIRA: his own plans (providers/aira_plans.py), signed in by their CLIs
+        "claude-plan",  # AIRA
+        "gemini-plan",  # AIRA
         "parakeet",
         "canary",
         "whisper",

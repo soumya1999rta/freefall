@@ -245,9 +245,30 @@ def test_the_plans_come_from_aira_workspace_in_his_order(tmp_path):
         ("gemini", "", ""),
         ("codex", str(data / "workspace" / "codex-accounts" / "c1" / "home"), ""),
     ]
-    assert [p.kind for p in aira_plans.discover(data, {}, have=lambda n: n != "gemini")] == ["codex", "claude"]
+    assert [p.kind for p in aira_plans.discover(data, {}, have=lambda n: n != "gemini")] == ["claude", "codex"]
+
+
+def test_gemini_counts_only_with_a_sign_in_method(tmp_path, monkeypatch):
+    for v in ("GEMINI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA"):
+        monkeypatch.delenv(v, raising=False)
+    assert not aira_plans.gemini_signed_in(tmp_path)
+    (tmp_path / ".gemini").mkdir()
+    (tmp_path / ".gemini" / "settings.json").write_text(json.dumps({"hooks": {}}))
+    assert not aira_plans.gemini_signed_in(tmp_path)
+    (tmp_path / ".gemini" / "settings.json").write_text(
+        json.dumps({"security": {"auth": {"selectedType": "oauth-personal"}}})
+    )
+    assert aira_plans.gemini_signed_in(tmp_path)
+    assert _cliplan.classify("Please set an Auth method in your settings.json") == 401
 
 
 def test_the_names_are_registered_without_a_key():
     assert type(get_provider("claude-plan:")).__name__ == "ClaudePlanProvider"
     assert type(get_provider("gemini-plan:")).__name__ == "GeminiPlanProvider"
+
+
+def test_the_plans_need_no_api_key():
+    from freefall.cli import _key_vendor
+
+    for spec in ["aira:default", "aira:claude", "claude-plan:haiku", "gemini-plan:"]:
+        assert _key_vendor(spec) is None, spec

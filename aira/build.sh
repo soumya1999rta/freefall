@@ -3,7 +3,7 @@
 #
 #   aira/build.sh             build a new version into ~/Library/Application Support/AIRA Mini/versions/<id>
 #   aira/build.sh --install   ... then put it in /Applications/AIRA Mini.app (the old one goes to the Trash)
-#   aira/build.sh --test      ... and run the brain's Python tests on the branded copy first
+#   aira/build.sh --test      ... after upstream's and AIRA's Python tests pass on this checkout
 #
 # The checkout is never changed: a COPY of the tracked files is branded (aira/brand.py), built with upstream's own
 # scripts/install.sh, signed with AIRA's certificate "AIRA Local Signing (this Mac)" (so macOS keeps Screen
@@ -21,12 +21,30 @@ for a in "$@"; do
   esac
 done
 step() { printf '\n==> %s\n' "$1"; }
-fail() { printf '\nerror: %s\n' "$1" >&2; exit 1; }
+KEEP=""
+GUARD=0
+# install.sh records the brain's place in Freefall's support folder. Keep the installed Mini on its current brain
+# until this version is actually installed, also when the build fails half way.
+put_brain_back() {
+  [ "$GUARD" = 1 ] || return 0
+  GUARD=0
+  if [ -n "$KEEP" ]; then cp "$KEEP" "$FF_SUPPORT/brain.json"; rm -f "$KEEP"; else rm -f "$FF_SUPPORT/brain.json"; fi
+}
+fail() { put_brain_back; printf '\nerror: %s\n' "$1" >&2; exit 1; }
 
 SUPPORT="$HOME/Library/Application Support/AIRA Mini"
 FF_SUPPORT="$HOME/Library/Application Support/Freefall"
 ID="$(git -C "$HERE" rev-parse --short HEAD)$(git -C "$HERE" diff --quiet HEAD -- . ':!aira/build' || echo '-dirty')-$(date +%Y%m%d%H%M%S)"
 V="$SUPPORT/versions/$ID"
+
+if [ "$TEST" = 1 ]; then
+  # Upstream's tests check upstream's own words ("Freefall ..."), so they run on this checkout, before branding:
+  # they prove the AIRA changes break nothing. aira/tests check the branding itself.
+  step "tests on the checkout (upstream's and AIRA's)"
+  ( cd "$HERE" && { [ -x .venv/bin/python ] || uv venv --quiet --python 3.12 .venv; } \
+    && uv pip install --quiet --python .venv/bin/python -e ".[dev]" \
+    && .venv/bin/python -m pytest -q -p no:cacheprovider tests aira/tests ) || fail "tests failed"
+fi
 
 step "copy $ID"
 mkdir -p "$V"
@@ -58,29 +76,32 @@ SIGN_ID="$(security find-certificate -c 'AIRA Local Signing (this Mac)' -Z 2>/de
 [ -n "$SIGN_ID" ] || fail "AIRA's signing certificate is missing (AIRA itself is signed with it)"
 echo "    $SIGN_ID"
 
-# install.sh records the brain's place in Freefall's support folder. Keep the installed Mini on its current brain
-# until this version is actually installed.
-KEEP=""
 if [ -f "$FF_SUPPORT/brain.json" ]; then KEEP="$(mktemp)"; cp "$FF_SUPPORT/brain.json" "$KEEP"; fi
+GUARD=1
 
 step "build (upstream's installer, on the branded copy)"
-( cd "$V" && FREEFALL_SIGNING=stable FREEFALL_SIGN_ID="$SIGN_ID" sh scripts/install.sh )
+( cd "$V" && FREEFALL_SIGNING=stable FREEFALL_SIGN_ID="$SIGN_ID" sh scripts/install.sh ) || fail "the build failed"
 
-if [ "$TEST" = 1 ]; then
-  step "brain tests on the branded copy"
-  # uv's environments have no pip (as in upstream's Makefile: pip first, then uv).
-  ( cd "$V" && { .venv/bin/python -m pip install --quiet --disable-pip-version-check -e ".[dev]" 2>/dev/null \
-      || uv pip install --quiet --python .venv/bin/python -e ".[dev]"; } \
-    && .venv/bin/python -m pytest -q -p no:cacheprovider tests aira/tests ) || fail "tests failed"
-fi
+step "the branded brain starts"
+"$V/.venv/bin/python" -c 'import freefall.server.session, freefall.providers.aira_plans, freefall.aira_handsfree' \
+  || fail "the branded brain does not import"
 
-if [ -n "$KEEP" ]; then cp "$KEEP" "$FF_SUPPORT/brain.json"; rm -f "$KEEP"; elif [ "$INSTALL" = 0 ]; then rm -f "$FF_SUPPORT/brain.json"; fi
+put_brain_back
 
 step "AIRA Mini.app"
 B="$V/app/build"
 rm -rf "$B/AIRA Mini.app"
 mv "$B/Freefall.app" "$B/AIRA Mini.app"
 mv "$B/AIRA Mini.app/Contents/MacOS/Freefall" "$B/AIRA Mini.app/Contents/MacOS/AIRA Mini"
+# Her face for the companion cursor (AiraFace.swift), cut from the Sitting Aira portrait; the portrait stays out of git.
+FACE="$HERE/../AIRA_ref/portraits/aira-portrait-512.png"
+if [ -f "$FACE" ]; then
+  T="$(mktemp -d)"
+  sips -c 190 190 --cropOffset 215 158 "$FACE" --out "$T/crop.png" >/dev/null
+  sips -z 96 96 "$T/crop.png" --out "$B/AIRA Mini.app/Contents/Resources/aira-face.png" >/dev/null
+  rm -rf "$T"
+  echo "    her face for the cursor"
+fi
 codesign --force --options runtime --entitlements "$V/app/Resources/Freefall.entitlements" --sign "$SIGN_ID" "$B/AIRA Mini.app"
 codesign --verify --strict "$B/AIRA Mini.app"
 printf '%s\n' "$ID" > "$SUPPORT/last-build"
@@ -102,3 +123,12 @@ if [ "$INSTALL" = 1 ]; then
   printf '%s\n' "$ID" > "$SUPPORT/installed"
   echo "    /Applications/AIRA Mini.app (brain: $V)"
 fi
+
+step "tidy"
+rm -rf "$V/app/.build"  # the compiler's leftovers (about 260 MB); the app itself is in app/build
+INSTALLED="$(cat "$SUPPORT/installed" 2>/dev/null || true)"
+# The newest three versions stay (to go back to); older ones go to the Trash, never the installed one.
+ls -1t "$SUPPORT/versions" | tail -n +4 | while read -r old; do
+  [ "$old" = "$INSTALLED" ] || mv "$SUPPORT/versions/$old" "$HOME/.Trash/AIRA Mini version $old"
+done
+echo "    done"

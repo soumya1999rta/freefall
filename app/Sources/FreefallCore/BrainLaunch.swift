@@ -41,6 +41,9 @@ public enum BrainLaunch {
     }
 
     public static let providers: [Provider] = [
+        // AIRA: his own Claude, ChatGPT and Gemini plans from AIRA Workspace (AiraPlans.swift), first in the list.
+        Provider(name: AiraPlans.providerName, vendor: "aira", keyAccount: nil,
+                 defaultModel: "default", keyHint: "Your own Claude, ChatGPT and Gemini plans from AIRA Workspace, no key"),
         Provider(name: "OpenRouter", vendor: "openrouter", keyAccount: "OPENROUTER_API_KEY",
                  defaultModel: "anthropic/claude-haiku-5.5", keyHint: "One key for many models: openrouter.ai/keys"),
         Provider(name: "OpenAI", vendor: "openai", keyAccount: "OPENAI_API_KEY",

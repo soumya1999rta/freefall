@@ -481,8 +481,9 @@ final class AppState: ObservableObject {
             // this Mac (saved keys now; the Codex and Ollama checks refine it
             // in pickFirstModel). Nothing is sent before the disclosure names
             // this provider's company.
-            let first = ModelChoice.firstWorking(keySaved: { AppState.keyPresence.has($0) }, chatgpt: .unchecked,
-                                                 ollamaModels: [])
+            let first = AiraPlans.firstWorking(  // AIRA: his plans first
+                ModelChoice.firstWorking(keySaved: { AppState.keyPresence.has($0) }, chatgpt: .unchecked,
+                                         ollamaModels: []))
             provider = first.provider
             model = first.model
             // didSet does not run in init: save the pick, or the next launch
@@ -506,7 +507,8 @@ final class AppState: ObservableObject {
         captureMode = CaptureMode(rawValue: d.string(forKey: "captureMode") ?? "") ?? .defaultMode
         privateApp = d.string(forKey: "privateApp") ?? ""
         consent = Disclosure.Consent()
-        speechModel = LocalSpeechModel.named(d.string(forKey: "speechModel"))?.id ?? ""
+        speechModel = LocalSpeechModel.named(d.string(forKey: "speechModel"))?.id
+            ?? (d.object(forKey: "speechModel") == nil ? "parakeet:v3" : "")  // AIRA: speech on this Mac unless he picks Cloud
         liveProvider = LiveProviders.forApp(d.string(forKey: "liveProvider"))
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
         updateDaily = d.bool(forKey: "updateDailyCheck")  // off unless turned on

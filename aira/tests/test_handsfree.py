@@ -24,7 +24,26 @@ def test_her_name_and_the_request_are_split():
         ("aira", ""),
     ]:
         assert hf.wake_split(said) == (True, req), said
-    for not_her in ["open Notes", "Airport is far", "I rang Ravi", "the era of AI", "hi there"]:
+    for said, req in [
+        ("Error, open notes.", "open notes."),
+        ("Era, open notes.", "open notes."),
+        ("Hey Era, scroll down.", "scroll down."),
+        ("Hi era, scroll down.", "scroll down."),
+    ]:
+        assert hf.wake_split(said) == (True, req), said  # "Air-a" as Parakeet writes it
+    for not_her in [
+        "open Notes",
+        "Airport is far",
+        "I rang Ravi",
+        "the era of AI",
+        "hi there",
+        "Error. Please restart now.",
+        "Era what time is it?",
+        "Error,",
+        "Error: file not found",
+        "Irate customers",
+        "Ira's book",
+    ]:
         assert hf.wake_split(not_her)[0] is False, not_her
 
 

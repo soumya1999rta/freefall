@@ -62,6 +62,7 @@ SIGNED_OUT_WORDS = (
     "401",
     "oauth",
     "authentication",
+    "auth method",  # the Gemini CLI with no sign-in set up
 )
 
 
@@ -190,11 +191,14 @@ async def finish(r: Running) -> str:
             pass
     try:
         if r.proc.stderr is not None:
-            tail = (await asyncio.wait_for(r.proc.stderr.read(), 2)).decode(errors="replace")[-600:]
+            async with asyncio.timeout(2):  # not wait_for (tests/test_no_wait_for.py)
+                data = await r.proc.stderr.read()
+            tail = data.decode(errors="replace")[-600:]
     except (asyncio.TimeoutError, ValueError):
         pass
     try:
-        await asyncio.wait_for(r.proc.wait(), 5)
+        async with asyncio.timeout(5):
+            await r.proc.wait()
     except asyncio.TimeoutError:
         pass
     shutil.rmtree(r.cwd, ignore_errors=True)

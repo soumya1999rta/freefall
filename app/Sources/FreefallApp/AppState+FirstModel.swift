@@ -20,7 +20,8 @@ extension AppState {
     /// or to one no check could beat.
     func pickFirstModel(then done: @escaping () -> Void) {
         guard providerPickedForMe else { done(); return }
-        let fromKeys = ModelChoice.firstWorking(keySaved: keyIsSaved, chatgpt: .unchecked, ollamaModels: [])
+        let fromKeys = AiraPlans.firstWorking(  // AIRA: his plans first
+            ModelChoice.firstWorking(keySaved: keyIsSaved, chatgpt: .unchecked, ollamaModels: []))
         applyFirstModel(fromKeys)
         guard ModelChoice.mayImprove(provider: provider) else { done(); return }
         // Both checks call back on the main queue; the pick runs after the second.
@@ -30,8 +31,9 @@ extension AppState {
             remaining -= 1
             guard remaining == 0, let self else { return }
             if self.providerPickedForMe {  // the user may have chosen meanwhile
-                self.applyFirstModel(ModelChoice.firstWorking(keySaved: self.keyIsSaved, chatgpt: self.chatgptSignIn,
-                                                              ollamaModels: pulled))
+                self.applyFirstModel(AiraPlans.firstWorking(  // AIRA: his plans first
+                    ModelChoice.firstWorking(keySaved: self.keyIsSaved, chatgpt: self.chatgptSignIn,
+                                             ollamaModels: pulled)))
             }
             done()
         }

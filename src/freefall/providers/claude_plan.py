@@ -142,7 +142,8 @@ class ClaudePlanProvider:
                 left = deadline - loop.time()
                 if left <= 0:
                     raise ProviderError(f"Claude did not answer within {int(self.turn_timeout_s)} s", status=504)
-                raw = await asyncio.wait_for(run.proc.stdout.readline(), left)
+                async with asyncio.timeout(left):  # not wait_for (tests/test_no_wait_for.py)
+                    raw = await run.proc.stdout.readline()
                 if not raw:
                     break
                 try:

@@ -17,6 +17,7 @@ goes to the next plan at once. A plan that already started answering is never sw
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,7 +31,9 @@ SETTINGS = Path.home() / ".config" / "aira-mini" / "plans.json"
 REST_S = {429: 30 * 60, 401: 10**9}
 # When each plan may be tried again (kept for the whole brain: a new provider object is made for every task).
 _REST: dict[str, float] = {}
-DEFAULT_ORDER = ["codex", "claude", "gemini"]
+# Measured 2026-12-17 on his Mac, one picture question, warm CLI: Claude (haiku) 0.6-0.8 s, ChatGPT (Codex) 3.3 s to
+# the first word. Gemini only when its CLI has a sign-in method.
+DEFAULT_ORDER = ["claude", "codex", "gemini"]
 DEFAULT_MODELS = {"claude": "haiku", "codex": "", "gemini": ""}
 
 
@@ -55,12 +58,24 @@ def settings(path: Path = SETTINGS) -> dict:
         return {}
 
 
+def gemini_signed_in(home: Path | None = None) -> bool:
+    """The Gemini CLI answers only with a sign-in method in ~/.gemini/settings.json or a Google variable set."""
+    if any(os.environ.get(v) for v in ("GEMINI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA")):
+        return True
+    try:
+        s = json.loads(((home or Path.home()) / ".gemini" / "settings.json").read_text())
+    except (OSError, ValueError):
+        return False
+    auth = ((s.get("security") or {}).get("auth") or {}) if isinstance(s, dict) else {}
+    return bool(auth.get("selectedType") or (isinstance(s, dict) and s.get("selectedAuthType")))
+
+
 def discover(data: Path = AIRA_DATA, conf: dict | None = None, have: Callable[[str], bool] | None = None) -> list[Plan]:
     """The plans in the user's order. `have(name)` says whether a CLI is installed (replaced in tests)."""
     from . import _cliplan
 
     conf = settings() if conf is None else conf
-    have = have or (lambda name: _cliplan.find(name) is not None)
+    have = have or (lambda name: _cliplan.find(name) is not None and (name != "gemini" or gemini_signed_in()))
     order = [k for k in conf.get("order", DEFAULT_ORDER) if k in DEFAULT_ORDER] or DEFAULT_ORDER
     models = {**DEFAULT_MODELS, **{k: str(v) for k, v in (conf.get("models") or {}).items() if k in DEFAULT_MODELS}}
     plans: list[Plan] = []

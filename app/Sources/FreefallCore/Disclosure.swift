@@ -9,6 +9,9 @@ public enum Disclosure {
     public static func company(vendor: String) -> String? {
         switch vendor.lowercased() {
         case "openrouter": return "OpenRouter"
+        case "aira": return AiraPlans.recipients  // AIRA: his plans (AiraPlans.swift)
+        case "claude-plan": return "Anthropic"  // AIRA
+        case "gemini-plan": return "Google"  // AIRA
         case "openai", "openai-responses", "openai-realtime", "realtime": return "OpenAI"
         case "openai-decisions", "decisions": return "OpenAI"  // the safety check's Decisions API
         case "chatgpt", "codex": return "OpenAI"  // ChatGPT plan: screenshots go to OpenAI through the Codex CLI
