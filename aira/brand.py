@@ -40,21 +40,7 @@ PERSONA = [
 # Exact changes in single files, applied after the rename. Every `old` must exist (aira/tests checks it), so an upstream
 # change can never make a rule silently do nothing.
 FILE_RULES: dict[str, list[tuple[str, str]]] = {
-    # AIRA's colours (her app: cyan #43f3ff on dark, teal #007f91 on light, purple as the second accent).
-    "app/Sources/FreefallClient/UI/Theme.swift": [
-        ("canopy = dynamic(0xFF6233, 0xFF7246)", "canopy = dynamic(0x007F91, 0x14B8C8)"),
-        ("canopyHi = dynamic(0xFF8F61, 0xFF9C73)", "canopyHi = dynamic(0x2FA9B8, 0x43F3FF)"),
-        ("canopyDeep = dynamic(0xE34A1C, 0xF0582B)", "canopyDeep = dynamic(0x006473, 0x0E9AAA)"),
-        (
-            "canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)",
-            "canopySoft = dynamic(0x007F91, 0x43F3FF, la: 0.12, da: 0.16)",
-        ),
-        ("sky = dynamic(0x5E9BFF, 0x7EAFFF)", "sky = dynamic(0x5B3FD6, 0x9A7BFF)"),
-        (
-            "[Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))]",
-            "[Color(nsColor: NSColor(hex: 0x7FD8E8)), Color(nsColor: NSColor(hex: 0xB9E9F2)), Color(nsColor: NSColor(hex: 0xC9B8F5)), Color(nsColor: NSColor(hex: 0x9A7BFF))]",
-        ),
-    ],
+    # AIRA's night look: see NIGHT and night_rules() below (added to FILE_RULES there).
     # She is AIRA; "Mini" is only the app.
     "app/Sources/FreefallApp/AppState.swift": [
         (
@@ -79,6 +65,165 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
         ),
     ],
 }
+
+
+# ----------------------------------------------------------------------------------------------- AIRA's night look
+
+# AIRA's own colours (AIRA: src/renderer/src/styles/tokens.css). AIRA is always night, so Mini is too: the same value
+# in light and dark, and the app runs in dark mode (main.swift rule below) so system controls match.
+NIGHT = {
+    "canopy": 0x377CFF,  # electric blue: the main accent (switches, dots, focus, the cursor)
+    "canopyHi": 0x12DFFF,  # cyan: highlights, the top of the cursor's gradient
+    "canopyDeep": 0x8852FF,  # violet
+    "sky": 0xCC42F8,  # magenta
+    "hold": 0xFFB766,  # amber: waiting for him
+    "holdDeep": 0xF59E42,
+    "cutaway": 0xFF5C8A,  # error
+    "landed": 0x22F44B,  # done (AIRA's "online" green)
+    "ink": 0xE9F1FF,
+    "ink2": 0xAABDDC,
+    "ink3": 0x8A9CC2,
+    "surface": 0x0B1732,
+    "surfaceSunken": 0x070F22,
+}
+# Upstream's values for each palette line (every one must exist upstream: aira/tests checks it).
+_UPSTREAM_PALETTE = {
+    "canopy": "0xFF6233, 0xFF7246",
+    "canopyHi": "0xFF8F61, 0xFF9C73",
+    "canopyDeep": "0xE34A1C, 0xF0582B",
+    "sky": "0x5E9BFF, 0x7EAFFF",
+    "hold": "0xF2A600, 0xFFBB2E",
+    "holdDeep": "0xD48A00, 0xE8A010",
+    "cutaway": "0xE3365A, 0xFF5577",
+    "landed": "0x1FA971, 0x38C98B",
+    "ink": "0x15171C, 0xF3F4F7",
+    "ink2": "0x5A606C, 0xA4A9B5",
+    "ink3": "0x8C919C, 0x6D7380",
+    "surface": "0xFFFFFF, 0x1D1F26",
+    "surfaceSunken": "0xF2F3F5, 0x15171C",
+}
+# Translucent ones: (upstream values, AIRA colour, alpha). AIRA's glass border is rgba(118,150,255,.28).
+_UPSTREAM_ALPHA = {
+    "canopySoft": ("0xFF6233, 0xFF7246, la: 0.12, da: 0.16", 0x377CFF, 0.18),
+    "hairline": ("0x15171C, 0xFFFFFF, la: 0.10, da: 0.09", 0x7696FF, 0.28),
+    "hairlineStrong": ("0x15171C, 0xFFFFFF, la: 0.16, da: 0.16", 0x9678FF, 0.55),
+    "materialTint": ("0xFFFFFF, 0x1E2028, la: 0.72, da: 0.78", 0x0B1732, 0.84),
+}
+# Onboarding's colour pairs (OnboardingStyle.swift): upstream "Pair(light:, dark:)" text → AIRA's colour.
+OB_NIGHT = {
+    "inkHex": ("Pair(light: 0x15171C, dark: 0xF3F4F7)", 0xE9F1FF),
+    "ink2Hex": ("Pair(light: 0x50555F, dark: 0xB4B9C4)", 0xAABDDC),
+    "surfaceHex": ("Pair(light: 0xFFFFFF, dark: 0x17191F)", 0x0B1732),
+    "cardHex": ("Pair(light: 0xF6F7F9, dark: 0x22252D)", 0x13224A),
+    "cardOnHex": ("Pair(light: 0xFFF3EE, dark: 0x3A2620)", 0x1E2A66),
+    "actionHex": ("Pair(light: 0xC93C12, dark: 0xC93C12)", 0x6A3BE8),
+    "actionTextHex": ("Pair(light: 0xFFFFFF, dark: 0xFFFFFF)", 0xFFFFFF),
+    "accentTextHex": ("Pair(light: 0xB33A10, dark: 0xFF9A78)", 0x12DFFF),
+    "okHex": ("Pair(light: 0x137A50, dark: 0x4FD39A)", 0x4FD39A),
+    "lineHex": ("Pair(light: 0xD5D8DE, dark: 0x3A3E48)", 0x2A3A6E),
+    "heroInkHex": ("Pair(light: 0x15171C, dark: 0xFFFFFF)", 0xFFFFFF),
+}
+# The night sky behind onboarding's big words (top to bottom), in both modes.
+SKY_NIGHT = [0x070F22, 0x14235A, 0x3A2A8A, 0x6A3BC9]
+# Primary buttons: AIRA's send-button gradient (blue to violet), deep enough for white text.
+BUTTON_NIGHT = (0x4566F0, 0x7A45F0, 0x5E2FD8)  # leading, trailing, trailing while pressed
+
+
+def _hex(v: int) -> str:
+    return f"0x{v:06X}"
+
+
+def night_rules() -> dict[str, list[tuple[str, str]]]:
+    theme = [
+        (
+            f"public static let {k} = dynamic({old})",
+            f"public static let {k} = dynamic({_hex(NIGHT[k])}, {_hex(NIGHT[k])})",
+        )
+        for k, old in _UPSTREAM_PALETTE.items()
+    ]
+    theme += [
+        (
+            f"public static let {k} = dynamic({old})",
+            f"public static let {k} = dynamic({_hex(c)}, {_hex(c)}, la: {a}, da: {a})",
+        )
+        for k, (old, c, a) in _UPSTREAM_ALPHA.items()
+    ]
+    theme += [
+        (
+            "public static let stratos = Color(nsColor: NSColor(hex: 0x0E1222))",
+            "public static let stratos = Color(nsColor: NSColor(hex: 0x050A18))",
+        ),
+        (
+            "[Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), "
+            "Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))]",
+            "[" + ", ".join(f"Color(nsColor: NSColor(hex: {_hex(c)}))" for c in SKY_NIGHT) + "]",
+        ),
+    ]
+    sky = "[" + ", ".join(_hex(c) for c in SKY_NIGHT) + "]"
+    onboarding = [
+        (f"static let {k} = {old}", f"static let {k} = Pair(light: {_hex(c)}, dark: {_hex(c)})")
+        for k, (old, c) in OB_NIGHT.items()
+    ]
+    onboarding += [
+        (
+            "static let skyLight: [UInt32] = [0xA9C6F2, 0xD3DCEF, 0xF8D9C2, 0xF6BE9E]",
+            f"static let skyLight: [UInt32] = {sky}",
+        ),
+        (
+            "static let skyDark: [UInt32] = [0x121A33, 0x1E2747, 0x3B2E4A, 0x5A3542]",
+            f"static let skyDark: [UInt32] = {sky}",
+        ),
+    ]
+    lead, trail, pressed = BUTTON_NIGHT
+    return {
+        "app/Sources/FreefallClient/UI/Theme.swift": theme,
+        "app/Sources/FreefallApp/OnboardingStyle.swift": onboarding,
+        "app/Sources/FreefallApp/Components.swift": [
+            (
+                ".fill(LinearGradient(colors: [P.canopyHi, configuration.isPressed ? P.canopyDeep : P.canopy], "
+                "startPoint: .top, endPoint: .bottom)))",
+                f".fill(LinearGradient(colors: [Color(nsColor: NSColor(hex: {_hex(lead)})), Color(nsColor: NSColor(hex: "
+                f"configuration.isPressed ? {_hex(pressed)} : {_hex(trail)}))], startPoint: .leading, endPoint: .trailing)))",
+            ),
+        ],
+        "app/Sources/FreefallApp/main.swift": [
+            (
+                "    func applicationDidFinishLaunching(_ n: Notification) {\n",
+                "    func applicationDidFinishLaunching(_ n: Notification) {\n"
+                "        NSApp.appearance = NSAppearance(named: .darkAqua)  // always night, like AIRA\n",
+            ),
+            (
+                "        w.styleMask = style\n        w.title = title\n",
+                "        w.styleMask = style\n        w.title = title\n        w.backgroundColor = NSColor(hex: 0x070F22)\n",
+            ),
+            (
+                "NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()",
+                "NSColor(srgbRed: 0.071, green: 0.875, blue: 1, alpha: 1).setFill()",  # AIRA's cyan dot while working
+            ),
+        ],
+        "app/Sources/FreefallApp/SettingsView.swift": [
+            (
+                "            .formStyle(.grouped)\n            .toggleStyle(CanopySwitch())\n",
+                "            .formStyle(.grouped)\n            .scrollContentBackground(.hidden)\n"
+                "            .background(P.surfaceSunken)\n            .toggleStyle(CanopySwitch())\n",
+            ),
+            (
+                "            .navigationSplitViewColumnWidth(170)\n",
+                "            .scrollContentBackground(.hidden)\n            .background(P.surface)\n"
+                "            .navigationSplitViewColumnWidth(170)\n",
+            ),
+        ],
+        "app/Sources/FreefallApp/PopoverView.swift": [
+            (
+                ".background(P.surface.opacity(Theme.Accessibility.reduceTransparency ? 1 : 0))",
+                ".background(P.surface.opacity(Theme.Accessibility.reduceTransparency ? 1 : 0.9))",
+            ),
+        ],
+    }
+
+
+for _path, _rules in night_rules().items():
+    FILE_RULES.setdefault(_path, []).extend(_rules)
 
 # Exact names that are not hidden data: where the app itself is installed.
 EXACT = [("Applications/Freefall.app", f"Applications/{APP_NAME}.app"), ("open -a Freefall", f"open -a '{APP_NAME}'")]

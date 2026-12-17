@@ -114,7 +114,16 @@ def test_the_real_tree_brands_completely_and_still_compiles(tmp_path):
         "Based on Freefall by Walid Boulanouar (MIT)"
         in (tree / "app/Sources/FreefallApp/SettingsView.swift").read_text()
     )
-    assert "0x43F3FF" in (tree / "app/Sources/FreefallClient/UI/Theme.swift").read_text()
+    theme = (tree / "app/Sources/FreefallClient/UI/Theme.swift").read_text()
+    assert "public static let canopy = dynamic(0x377CFF, 0x377CFF)" in theme
+    assert "public static let surface = dynamic(0x0B1732, 0x0B1732)" in theme
+    assert "0xFF6233" not in theme and "0xFF7246" not in theme  # upstream's orange is gone
+    assert (
+        "NSApp.appearance = NSAppearance(named: .darkAqua)" in (tree / "app/Sources/FreefallApp/main.swift").read_text()
+    )
+    onboarding = (tree / "app/Sources/FreefallApp/OnboardingStyle.swift").read_text()
+    assert "static let actionHex = Pair(light: 0x6A3BE8, dark: 0x6A3BE8)" in onboarding
+    assert "0xC93C12" not in onboarding
     assert '"releases_url": None}' in (tree / "src/freefall/update.py").read_text()
     assert 'TARGET="$ROOT[local-stt,voice]"' in (tree / "scripts/install.sh").read_text()
     assert (
@@ -128,3 +137,46 @@ def test_the_real_tree_brands_completely_and_still_compiles(tmp_path):
         for f in (tree / "app" / "Sources").rglob("*.swift"):
             r = subprocess.run([swiftc, "-parse", str(f)], capture_output=True, text=True)
             assert r.returncode == 0, f"{f}: {r.stderr[:400]}"
+
+
+def _contrast(a: int, b: int) -> float:
+    def lum(h: int) -> float:
+        def ch(v: int) -> float:
+            c = v / 255
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+        return 0.2126 * ch((h >> 16) & 0xFF) + 0.7152 * ch((h >> 8) & 0xFF) + 0.0722 * ch(h & 0xFF)
+
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_aira_night_colours_are_hers_and_every_text_stays_readable():
+    n, ob = brand.NIGHT, {k: c for k, (_, c) in brand.OB_NIGHT.items()}
+    # AIRA's tokens (AIRA: src/renderer/src/styles/tokens.css).
+    assert (n["canopy"], n["canopyHi"], n["canopyDeep"], n["sky"]) == (0x377CFF, 0x12DFFF, 0x8852FF, 0xCC42F8)
+    assert (n["ink"], n["ink2"], n["surface"], n["surfaceSunken"]) == (0xE9F1FF, 0xAABDDC, 0x0B1732, 0x070F22)
+    # Upstream's own WCAG AA rule for onboarding (4.5:1), on AIRA's colours.
+    pairs = [
+        ("inkHex", "surfaceHex"),
+        ("ink2Hex", "surfaceHex"),
+        ("inkHex", "cardHex"),
+        ("ink2Hex", "cardHex"),
+        ("inkHex", "cardOnHex"),
+        ("ink2Hex", "cardOnHex"),
+        ("accentTextHex", "surfaceHex"),
+        ("accentTextHex", "cardHex"),
+        ("accentTextHex", "cardOnHex"),
+        ("okHex", "cardHex"),
+        ("okHex", "surfaceHex"),
+        ("actionTextHex", "actionHex"),
+    ]
+    for text, on in pairs:
+        assert _contrast(ob[text], ob[on]) >= 4.5, (text, on)
+    assert _contrast(ob["heroInkHex"], brand.SKY_NIGHT[0]) >= 4.5
+    # Text in the app: on its surfaces, and white on the primary buttons.
+    for t in ("ink", "ink2", "ink3", "canopy", "canopyHi", "landed", "hold"):
+        for on in ("surface", "surfaceSunken"):
+            assert _contrast(n[t], n[on]) >= 4.5, (t, on)
+    for stop in brand.BUTTON_NIGHT:
+        assert _contrast(0xFFFFFF, stop) >= 4.5, hex(stop)
