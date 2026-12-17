@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant
+from .. import aira_handsfree, draw, instant  # AIRA: aira_handsfree
 from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
@@ -500,6 +500,8 @@ class Session:
         await self.emit("computer.label.updated", label=self.status)
         if self.warming is None and split_spec(self.cfg.provider)[0] in WARM_VENDORS:
             self.warming = asyncio.create_task(self.warm_provider())
+        if getattr(self, "hands_free", None) is None:  # AIRA: hands-free "AIRA, ..." (aira_handsfree.py)
+            self.hands_free = aira_handsfree.maybe_start(self)
 
     async def warm_provider(self):
         """Get the configured planner ready while the user is still speaking:
@@ -1680,6 +1682,8 @@ class Session:
             if self.capture:
                 cleanup.callback(self.capture.stop)
             cleanup.push_async_callback(self.live_stop, notify=False)
+            if getattr(self, "hands_free", None) and not self.hands_free.done():  # AIRA
+                self.hands_free.cancel()
             if self.warming and not self.warming.done():
                 self.warming.cancel()  # a half-started app-server is closed by shared_client
                 with suppress(asyncio.CancelledError):

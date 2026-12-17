@@ -31,9 +31,25 @@ MODEL_RE = re.compile(r"^[A-Za-z0-9._\-\[\]]{1,80}$")
 
 
 def argv(binary: str, model: str) -> list[str]:
-    a = [binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-         "--include-partial-messages", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-         "--disable-slash-commands", "--no-session-persistence", "--system-prompt", SYSTEM]
+    a = [
+        binary,
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--system-prompt",
+        SYSTEM,
+    ]
     if model and model != "default" and MODEL_RE.match(model):
         a += ["--model", model]
     return a
@@ -44,8 +60,12 @@ def user_message(messages: Sequence[Message], images: Sequence[Frame]) -> str:
     content: list[dict[str, Any]] = []
     for i, f in enumerate(images):
         content.append({"type": "text", "text": cli.frame_note(f, i, len(images))})
-        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                                     "data": base64.b64encode(f.jpeg).decode()}})
+        content.append(
+            {
+                "type": "image",
+                "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(f.jpeg).decode()},
+            }
+        )
     content.append({"type": "text", "text": f"INSTRUCTIONS\n{system}\n\nREQUEST\n{text}" if system else text})
     return json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
 
@@ -85,7 +105,9 @@ class ClaudePlanProvider:
         if self._spare is None:
             b = self.binary or cli.find("claude")
             if not b:
-                raise ProviderError("Claude Code (claude) is not installed in a trusted folder, so the Claude plan cannot be used.")
+                raise ProviderError(
+                    "Claude Code (claude) is not installed in a trusted folder, so the Claude plan cannot be used."
+                )
             self.binary = b
             extra = {"CLAUDE_CONFIG_DIR": self.home} if self.home else {}
             self._spare = cli.shared_spare(argv(b, self.model), cli.child_env(b, extra))
@@ -94,8 +116,14 @@ class ClaudePlanProvider:
     async def warm(self) -> None:
         await self._spare_for().refill()
 
-    async def stream(self, messages: list[Message], *, images: Sequence[Frame] = (), tools: Sequence[ToolSpec] = (),
-                     max_tokens: int = 800) -> AsyncIterator[str]:
+    async def stream(
+        self,
+        messages: list[Message],
+        *,
+        images: Sequence[Frame] = (),
+        tools: Sequence[ToolSpec] = (),
+        max_tokens: int = 800,
+    ) -> AsyncIterator[str]:
         self.timing = StreamTiming()
         spare = self._spare_for()
         run = await spare.take()
@@ -140,7 +168,9 @@ class ClaudePlanProvider:
                     break
             if not sent_any:
                 tail = await cli.finish(run)
-                raise ProviderError(f"Claude plan gave no answer. {tail.strip()[-200:]}".strip(), status=cli.classify(tail))
+                raise ProviderError(
+                    f"Claude plan gave no answer. {tail.strip()[-200:]}".strip(), status=cli.classify(tail)
+                )
             self.timing.mark_done()
         except asyncio.TimeoutError as exc:
             raise ProviderError(f"Claude did not answer within {int(self.turn_timeout_s)} s", status=504) from exc

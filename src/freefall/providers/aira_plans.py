@@ -17,7 +17,6 @@ goes to the next plan at once. A plan that already started answering is never sw
 from __future__ import annotations
 
 import json
-import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,7 +27,7 @@ from .base import ProviderError, StreamTiming
 
 AIRA_DATA = Path.home() / "Library" / "Application Support" / "AIRA"
 SETTINGS = Path.home() / ".config" / "aira-mini" / "plans.json"
-REST_S = {429: 30 * 60, 401: 10 ** 9}
+REST_S = {429: 30 * 60, 401: 10**9}
 # When each plan may be tried again (kept for the whole brain: a new provider object is made for every task).
 _REST: dict[str, float] = {}
 DEFAULT_ORDER = ["codex", "claude", "gemini"]
@@ -71,7 +70,11 @@ def discover(data: Path = AIRA_DATA, conf: dict | None = None, have: Callable[[s
                 states = json.loads((data / "workspace-company" / "claude-accounts.json").read_text())
             except (OSError, ValueError):
                 states = {}
-            homes = sorted(h for h, s in states.items() if h and isinstance(s, dict) and s.get("state") == "works" and Path(h).is_dir())
+            homes = sorted(
+                h
+                for h, s in states.items()
+                if h and isinstance(s, dict) and s.get("state") == "works" and Path(h).is_dir()
+            )
             for i, h in enumerate(homes):
                 plans.append(Plan("claude", f"Claude account {i + 1}", h, models["claude"]))
         elif kind == "codex" and have("codex"):
@@ -135,11 +138,20 @@ class AiraPlansProvider:
                 except Exception:  # noqa: BLE001 - the first request reports it
                     pass
 
-    async def stream(self, messages: list[Message], *, images: Sequence[Frame] = (), tools: Sequence[ToolSpec] = (),
-                     max_tokens: int = 800) -> AsyncIterator[str]:
+    async def stream(
+        self,
+        messages: list[Message],
+        *,
+        images: Sequence[Frame] = (),
+        tools: Sequence[ToolSpec] = (),
+        max_tokens: int = 800,
+    ) -> AsyncIterator[str]:
         ready = self._ready()
         if not ready:
-            raise ProviderError("All of your AI plans are resting after a limit or a sign-out. AIRA Mini tries them again in a while.", status=429)
+            raise ProviderError(
+                "All of your AI plans are resting after a limit or a sign-out. AIRA Mini tries them again in a while.",
+                status=429,
+            )
         errors: list[str] = []
         for p in ready:
             prov = self._provider(p)

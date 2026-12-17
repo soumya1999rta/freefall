@@ -38,6 +38,8 @@ VENDORS: dict[str, str] = {
     "gemini-plan": "gemini_plan",
     "aira": "aira_plans",
 }
+# AIRA: the plan providers pick their own model when none is named.
+AIRA_PLANS = ("claude-plan", "gemini-plan", "aira")
 
 
 def instantiate(module: Any, suffix: str, rest: str, config: Config, **extra: Any) -> Any:
@@ -64,7 +66,7 @@ def get_provider(spec: str, config: Config | None = None) -> Provider:
     mod_name = VENDORS.get(vendor)
     if mod_name is None:
         raise ConfigError(f"unknown provider vendor {vendor!r}; known: {', '.join(sorted(VENDORS))}")
-    if not model and vendor not in ("fake", "chatgpt", "codex", "claude-plan", "gemini-plan", "aira"):  # AIRA: plans have defaults
+    if not model and vendor not in ("fake", "chatgpt", "codex", *AIRA_PLANS):
         raise ConfigError(f"provider spec {spec!r} needs a model, e.g. {vendor}:<model>")
     try:
         module = importlib.import_module(f"{__name__}.{mod_name}")

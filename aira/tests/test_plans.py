@@ -1,4 +1,5 @@
 """AIRA Mini: the user's own plans as models (claude_plan, gemini_plan, aira_plans), with fake CLIs: no plan is used."""
+
 import asyncio
 import json
 import os
@@ -58,13 +59,17 @@ def fresh():
 
 def test_claude_is_locked_down_and_streams_text(tmp_path):
     seen = tmp_path / "seen.json"
-    cli = fake(tmp_path, "claude", f"""
+    cli = fake(
+        tmp_path,
+        "claude",
+        f"""
 msg = json.loads(sys.stdin.readline())
 json.dump({{"argv": sys.argv[1:], "msg": msg, "home": os.environ.get("CLAUDE_CONFIG_DIR"), "keys": [k for k in os.environ if "KEY" in k]}}, open({str(seen)!r}, "w"))
 for t in ["open \\"Sa", "fari\\"\\n", "done \\"opened\\""]:
     print(json.dumps({{"type": "stream_event", "event": {{"type": "content_block_delta", "delta": {{"type": "text_delta", "text": t}}}}}}), flush=True)
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "result": "x"}}), flush=True)
-""")
+""",
+    )
     os.environ["OPENAI_API_KEY"] = "must-not-leak"
     try:
         prov = ClaudePlanProvider("haiku", home=str(tmp_path / "acct"), binary=cli)
@@ -74,7 +79,13 @@ print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "r
     assert out == 'open "Safari"\ndone "opened"'
     s = json.loads(seen.read_text())
     a = s["argv"]
-    for flag in ["--tools", "--strict-mcp-config", "--setting-sources", "--disable-slash-commands", "--no-session-persistence"]:
+    for flag in [
+        "--tools",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+    ]:
         assert flag in a
     assert a[a.index("--tools") + 1] == "" and a[a.index("--setting-sources") + 1] == ""
     assert a[a.index("--model") + 1] == "haiku"
@@ -87,11 +98,18 @@ print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "r
 
 
 def test_claude_limit_and_sign_out_are_told_apart(tmp_path):
-    for text, status in [("Claude AI usage limit reached|1766000000", 429), ("Invalid API key · Please run /login", 401)]:
-        cli = fake(tmp_path, f"claude{status}", f"""
+    for text, status in [
+        ("Claude AI usage limit reached|1766000000", 429),
+        ("Invalid API key · Please run /login", 401),
+    ]:
+        cli = fake(
+            tmp_path,
+            f"claude{status}",
+            f"""
 sys.stdin.readline()
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": True, "result": {text!r}}}), flush=True)
-""")
+""",
+        )
         with pytest.raises(ProviderError) as e:
             run(collect(ClaudePlanProvider("", binary=cli)))
         assert e.value.status == status
@@ -104,7 +122,10 @@ def test_unsafe_model_names_are_ignored():
 
 def test_gemini_reads_the_screen_from_a_private_file_and_streams(tmp_path):
     seen = tmp_path / "seen.json"
-    cli = fake(tmp_path, "gemini", f"""
+    cli = fake(
+        tmp_path,
+        "gemini",
+        f"""
 text = sys.stdin.read()
 pics = [n for n in os.listdir(".") if n.endswith(".jpg")]
 json.dump({{"argv": sys.argv[1:], "text": text, "pics": pics, "mode": oct(os.stat(pics[0]).st_mode & 0o777) if pics else ""}}, open({str(seen)!r}, "w"))
@@ -112,7 +133,8 @@ print(json.dumps({{"type": "init"}}), flush=True)
 for t in ["press cmd+space\\n", "type \\"Safari\\""]:
     print(json.dumps({{"type": "message", "role": "assistant", "content": t, "delta": True}}), flush=True)
 print(json.dumps({{"type": "result", "status": "success"}}), flush=True)
-""")
+""",
+    )
     out = run(collect(GeminiPlanProvider("gemini-3-flash", binary=cli)))
     assert out == 'press cmd+space\ntype "Safari"'
     s = json.loads(seen.read_text())
@@ -123,12 +145,16 @@ print(json.dumps({{"type": "result", "status": "success"}}), flush=True)
 
 def test_a_spare_process_is_ready_for_the_next_step(tmp_path):
     starts = tmp_path / "starts"
-    cli = fake(tmp_path, "claude", f"""
+    cli = fake(
+        tmp_path,
+        "claude",
+        f"""
 open({str(starts)!r}, "a").write("x")
 sys.stdin.readline()
 print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "done \\"ok\\""}}]}}}}), flush=True)
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "result": "done"}}), flush=True)
-""")
+""",
+    )
 
     async def two():
         p1 = ClaudePlanProvider("", binary=cli)
@@ -175,7 +201,7 @@ def chain(*outcomes):
 
 
 def test_a_used_up_plan_rests_and_the_next_one_answers_at_once():
-    prov, plans, t = chain(ProviderError("limit reached", status=429), "done \"ok\"")
+    prov, plans, t = chain(ProviderError("limit reached", status=429), 'done "ok"')
     assert run(collect(prov, ())) == 'done "ok"'
     assert prov.last_used == "plan 2"
     # The resting plan is skipped for 30 minutes (also by a new provider object), then tried again.
@@ -201,15 +227,24 @@ def test_other_errors_and_half_answers_are_not_switched():
 
 def test_the_plans_come_from_aira_workspace_in_his_order(tmp_path):
     data = tmp_path / "AIRA"
-    good, blocked = data / "workspace" / "claude-profiles" / "a" / "home", data / "workspace" / "claude-profiles" / "b" / "home"
+    good, blocked = (
+        data / "workspace" / "claude-profiles" / "a" / "home",
+        data / "workspace" / "claude-profiles" / "b" / "home",
+    )
     for h in (good, blocked, data / "workspace" / "codex-accounts" / "c1" / "home"):
         h.mkdir(parents=True)
     (data / "workspace-company").mkdir()
-    (data / "workspace-company" / "claude-accounts.json").write_text(json.dumps({
-        "": {"state": "works"}, str(good): {"state": "works"}, str(blocked): {"state": "blocked"}}))
-    plans = aira_plans.discover(data, {"order": ["claude", "gemini", "codex"], "models": {"claude": "sonnet"}}, have=lambda n: True)
+    (data / "workspace-company" / "claude-accounts.json").write_text(
+        json.dumps({"": {"state": "works"}, str(good): {"state": "works"}, str(blocked): {"state": "blocked"}})
+    )
+    plans = aira_plans.discover(
+        data, {"order": ["claude", "gemini", "codex"], "models": {"claude": "sonnet"}}, have=lambda n: True
+    )
     assert [(p.kind, p.home, p.model) for p in plans] == [
-        ("claude", str(good), "sonnet"), ("gemini", "", ""), ("codex", str(data / "workspace" / "codex-accounts" / "c1" / "home"), "")]
+        ("claude", str(good), "sonnet"),
+        ("gemini", "", ""),
+        ("codex", str(data / "workspace" / "codex-accounts" / "c1" / "home"), ""),
+    ]
     assert [p.kind for p in aira_plans.discover(data, {}, have=lambda n: n != "gemini")] == ["codex", "claude"]
 
 

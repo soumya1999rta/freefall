@@ -74,7 +74,9 @@ class GeminiPlanProvider:
         if self._spare is None:
             b = self.binary or cli.find("gemini")
             if not b:
-                raise ProviderError("The Gemini CLI (gemini) is not installed in a trusted folder, so the Gemini plan cannot be used.")
+                raise ProviderError(
+                    "The Gemini CLI (gemini) is not installed in a trusted folder, so the Gemini plan cannot be used."
+                )
             self.binary = b
             self._spare = cli.shared_spare(argv(b, self.model), cli.child_env(b))
         return self._spare
@@ -82,8 +84,14 @@ class GeminiPlanProvider:
     async def warm(self) -> None:
         await self._spare_for().refill()
 
-    async def stream(self, messages: list[Message], *, images: Sequence[Frame] = (), tools: Sequence[ToolSpec] = (),
-                     max_tokens: int = 800) -> AsyncIterator[str]:
+    async def stream(
+        self,
+        messages: list[Message],
+        *,
+        images: Sequence[Frame] = (),
+        tools: Sequence[ToolSpec] = (),
+        max_tokens: int = 800,
+    ) -> AsyncIterator[str]:
         self.timing = StreamTiming()
         spare = self._spare_for()
         run = await spare.take()
@@ -132,7 +140,9 @@ class GeminiPlanProvider:
                     raise ProviderError(f"Gemini plan: {msg}", status=cli.classify(msg))
             if not sent_any:
                 tail = await cli.finish(run)
-                raise ProviderError(f"Gemini plan gave no answer. {tail.strip()[-200:]}".strip(), status=cli.classify(tail))
+                raise ProviderError(
+                    f"Gemini plan gave no answer. {tail.strip()[-200:]}".strip(), status=cli.classify(tail)
+                )
             self.timing.mark_done()
         except asyncio.TimeoutError as exc:
             raise ProviderError(f"Gemini did not answer within {int(self.turn_timeout_s)} s", status=504) from exc

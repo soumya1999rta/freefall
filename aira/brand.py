@@ -14,6 +14,7 @@ tool turns a copy into AIRA Mini:
 Usage: ``brand.py TREE`` rewrites the copy in place and prints what changed; ``brand.py --check TREE`` lists any
 user-visible ``Freefall`` that is left (exit 1 when there is one).
 """
+
 from __future__ import annotations
 
 import io
@@ -44,23 +45,38 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
         ("canopy = dynamic(0xFF6233, 0xFF7246)", "canopy = dynamic(0x007F91, 0x14B8C8)"),
         ("canopyHi = dynamic(0xFF8F61, 0xFF9C73)", "canopyHi = dynamic(0x2FA9B8, 0x43F3FF)"),
         ("canopyDeep = dynamic(0xE34A1C, 0xF0582B)", "canopyDeep = dynamic(0x006473, 0x0E9AAA)"),
-        ("canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)", "canopySoft = dynamic(0x007F91, 0x43F3FF, la: 0.12, da: 0.16)"),
+        (
+            "canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)",
+            "canopySoft = dynamic(0x007F91, 0x43F3FF, la: 0.12, da: 0.16)",
+        ),
         ("sky = dynamic(0x5E9BFF, 0x7EAFFF)", "sky = dynamic(0x5B3FD6, 0x9A7BFF)"),
-        ("[Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))]",
-         "[Color(nsColor: NSColor(hex: 0x7FD8E8)), Color(nsColor: NSColor(hex: 0xB9E9F2)), Color(nsColor: NSColor(hex: 0xC9B8F5)), Color(nsColor: NSColor(hex: 0x9A7BFF))]"),
+        (
+            "[Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))]",
+            "[Color(nsColor: NSColor(hex: 0x7FD8E8)), Color(nsColor: NSColor(hex: 0xB9E9F2)), Color(nsColor: NSColor(hex: 0xC9B8F5)), Color(nsColor: NSColor(hex: 0x9A7BFF))]",
+        ),
     ],
     # She is AIRA; "Mini" is only the app.
     "app/Sources/FreefallApp/AppState.swift": [
-        ("Hi, I'm AIRA Mini. Hold the talk keys and tell me what to do.", 'Hi, I\'m AIRA. Hold the talk keys, or say \\"AIRA, …\\", and tell me what to do.'),
+        (
+            "Hi, I'm AIRA Mini. Hold the talk keys and tell me what to do.",
+            'Hi, I\'m AIRA. Hold the talk keys, or say \\"AIRA, …\\", and tell me what to do.',
+        ),
     ],
     "app/Sources/FreefallApp/SettingsView.swift": [
-        ("Version \\(Freefall.version). Open source, model-agnostic.", "Version \\(Freefall.version). AIRA's small, fast form. Based on Freefall by Walid Boulanouar (MIT)."),
+        (
+            "Version \\(Freefall.version). Open source, model-agnostic.",
+            "Version \\(Freefall.version). AIRA's small, fast form. Based on Freefall by Walid Boulanouar (MIT).",
+        ),
     ],
+    # Hands-free "AIRA, …" listens in the brain: it needs the microphone library (upstream's `voice` extra).
+    "scripts/install.sh": [('TARGET="$ROOT[local-stt]"', 'TARGET="$ROOT[local-stt,voice]"')],
     # Updates come through AIRA (AIRA › AIRA Mini › Check for updates), never from upstream's releases.
     "src/freefall/update.py": [
         ('"releases_url": feed.releases_page}', '"releases_url": None}'),
-        ('"This build has no update key, so it cannot verify updates. Download new versions "\n            "from the releases page."',
-         '"AIRA Mini is updated by AIRA: open AIRA, then AIRA Mini, then Check for updates."'),
+        (
+            '"This build has no update key, so it cannot verify updates. Download new versions "\n            "from the releases page."',
+            '"AIRA Mini is updated by AIRA: open AIRA, then AIRA Mini, then Check for updates."',
+        ),
     ],
 }
 

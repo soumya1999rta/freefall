@@ -21,14 +21,48 @@ from ..types import Frame, Message
 from .chatgpt import _SYSTEM_PATH, _candidate_dirs, _safe_owner, trusted_executable
 from pathlib import Path
 
-ENV_KEEP = {"HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "TERM", "SSL_CERT_FILE", "SSL_CERT_DIR",
-            "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "no_proxy", "all_proxy",
-            "__CF_USER_TEXT_ENCODING"}
+ENV_KEEP = {
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "TMPDIR",
+    "LANG",
+    "TERM",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "ALL_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "no_proxy",
+    "all_proxy",
+    "__CF_USER_TEXT_ENCODING",
+}
 
-LIMIT_WORDS = ("usage limit", "rate limit", "limit reached", "quota", "resource_exhausted", "429", "too many requests",
-               "credit balance", "out of credits")
-SIGNED_OUT_WORDS = ("not logged in", "please run /login", "login", "sign in", "unauthorized", "401", "oauth",
-                    "authentication")
+LIMIT_WORDS = (
+    "usage limit",
+    "rate limit",
+    "limit reached",
+    "quota",
+    "resource_exhausted",
+    "429",
+    "too many requests",
+    "credit balance",
+    "out of credits",
+)
+SIGNED_OUT_WORDS = (
+    "not logged in",
+    "please run /login",
+    "login",
+    "sign in",
+    "unauthorized",
+    "401",
+    "oauth",
+    "authentication",
+)
 
 
 def find(name: str, home: Path | None = None) -> str | None:
@@ -44,8 +78,14 @@ def find(name: str, home: Path | None = None) -> str | None:
 
 def child_env(binary: str, extra: dict[str, str] | None = None) -> dict[str, str]:
     out = {k: v for k, v in os.environ.items() if k in ENV_KEEP or k.startswith("LC_")}
-    folders = [os.path.dirname(binary), os.path.dirname(os.path.realpath(binary)), *_candidate_dirs(Path.home()),
-               "/opt/homebrew/bin", "/usr/local/bin", *_SYSTEM_PATH]
+    folders = [
+        os.path.dirname(binary),
+        os.path.dirname(os.path.realpath(binary)),
+        *_candidate_dirs(Path.home()),
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        *_SYSTEM_PATH,
+    ]
     path: list[str] = []
     for f in folders:
         if f not in path and os.path.isdir(f) and _safe_owner(Path(f)):
@@ -105,8 +145,13 @@ class Spare:
         cwd = tempfile.mkdtemp(prefix="aira-mini-")
         os.chmod(cwd, 0o700)
         proc = await asyncio.create_subprocess_exec(
-            *self.argv, cwd=cwd, env=self.env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, limit=16 * 1024 * 1024,
+            *self.argv,
+            cwd=cwd,
+            env=self.env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            limit=16 * 1024 * 1024,
         )
         return Running(proc, cwd, asyncio.get_running_loop().time())
 
