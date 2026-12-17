@@ -76,8 +76,17 @@ def test_the_real_tree_brands_completely_and_still_compiles(tmp_path):
     prompt = (tree / "src" / "freefall" / "brain" / "prompt.py").read_text()
     for old, _ in brand.PERSONA:
         assert old in prompt, old
+    shutil.copy(ROOT / "src" / "freefall" / "update.py", tree / "src" / "freefall" / "update.py")
+    for rel, rules in brand.FILE_RULES.items():  # every exact rule still matches upstream (after the rename)
+        text = brand.brand_swift((ROOT / rel).read_text()) if rel.endswith(".swift") else brand.brand_python((ROOT / rel).read_text())
+        for old, _ in rules:
+            assert old in text, (rel, old)
     brand.brand_tree(tree)
     assert brand.leftovers(tree) == []
+    assert 'Hi, I\'m AIRA. Hold the talk keys, or say \\"AIRA, …\\"' in (tree / "app/Sources/FreefallApp/AppState.swift").read_text()
+    assert "Based on Freefall by Walid Boulanouar (MIT)" in (tree / "app/Sources/FreefallApp/SettingsView.swift").read_text()
+    assert "0x43F3FF" in (tree / "app/Sources/FreefallClient/UI/Theme.swift").read_text()
+    assert '"releases_url": None}' in (tree / "src/freefall/update.py").read_text()
     assert "You are AIRA (her small, fast form, AIRA Mini)" in (tree / "src" / "freefall" / "brain" / "prompt.py").read_text()
     for f in (tree / "src" / "freefall").rglob("*.py"):
         py_compile.compile(str(f), doraise=True)

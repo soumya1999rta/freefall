@@ -27,7 +27,7 @@ APP_NAME = "AIRA Mini"
 BUNDLE_ID = "app.aira.mini"
 
 # The word, unless it is part of a path, a file name or a dotted/dashed name.
-WORD = re.compile(r"(?<![/.\-\w])Freefall(?![/\-\w]|\.(?!app\b|dmg\b)\w)")
+WORD = re.compile(r"(?<![/.\-\w])(?<!Based on )Freefall(?![/\-\w]|\.(?!app\b|dmg\b)\w)")
 
 # The planner's first words (checked by tests: these must exist upstream, or the brand would silently fall back).
 PERSONA = [
@@ -35,6 +35,34 @@ PERSONA = [
     ("You are Freefall in Guide mode", "You are AIRA in Guide mode"),
 ]
 
+
+# Exact changes in single files, applied after the rename. Every `old` must exist (aira/tests checks it), so an upstream
+# change can never make a rule silently do nothing.
+FILE_RULES: dict[str, list[tuple[str, str]]] = {
+    # AIRA's colours (her app: cyan #43f3ff on dark, teal #007f91 on light, purple as the second accent).
+    "app/Sources/FreefallClient/UI/Theme.swift": [
+        ("canopy = dynamic(0xFF6233, 0xFF7246)", "canopy = dynamic(0x007F91, 0x14B8C8)"),
+        ("canopyHi = dynamic(0xFF8F61, 0xFF9C73)", "canopyHi = dynamic(0x2FA9B8, 0x43F3FF)"),
+        ("canopyDeep = dynamic(0xE34A1C, 0xF0582B)", "canopyDeep = dynamic(0x006473, 0x0E9AAA)"),
+        ("canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)", "canopySoft = dynamic(0x007F91, 0x43F3FF, la: 0.12, da: 0.16)"),
+        ("sky = dynamic(0x5E9BFF, 0x7EAFFF)", "sky = dynamic(0x5B3FD6, 0x9A7BFF)"),
+        ("[Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))]",
+         "[Color(nsColor: NSColor(hex: 0x7FD8E8)), Color(nsColor: NSColor(hex: 0xB9E9F2)), Color(nsColor: NSColor(hex: 0xC9B8F5)), Color(nsColor: NSColor(hex: 0x9A7BFF))]"),
+    ],
+    # She is AIRA; "Mini" is only the app.
+    "app/Sources/FreefallApp/AppState.swift": [
+        ("Hi, I'm AIRA Mini. Hold the talk keys and tell me what to do.", 'Hi, I\'m AIRA. Hold the talk keys, or say \\"AIRA, …\\", and tell me what to do.'),
+    ],
+    "app/Sources/FreefallApp/SettingsView.swift": [
+        ("Version \\(Freefall.version). Open source, model-agnostic.", "Version \\(Freefall.version). AIRA's small, fast form. Based on Freefall by Walid Boulanouar (MIT)."),
+    ],
+    # Updates come through AIRA (AIRA › AIRA Mini › Check for updates), never from upstream's releases.
+    "src/freefall/update.py": [
+        ('"releases_url": feed.releases_page}', '"releases_url": None}'),
+        ('"This build has no update key, so it cannot verify updates. Download new versions "\n            "from the releases page."',
+         '"AIRA Mini is updated by AIRA: open AIRA, then AIRA Mini, then Check for updates."'),
+    ],
+}
 
 # Exact names that are not hidden data: where the app itself is installed.
 EXACT = [("Applications/Freefall.app", f"Applications/{APP_NAME}.app"), ("open -a Freefall", f"open -a '{APP_NAME}'")]
@@ -192,6 +220,16 @@ def brand_tree(tree: Path) -> list[str]:
         if new != src:
             f.write_text(new, encoding="utf-8")
             changed.append(str(f.relative_to(tree)))
+    for rel, rules in FILE_RULES.items():
+        f = tree / rel
+        text = f.read_text(encoding="utf-8")
+        for old, new in rules:
+            if old not in text:
+                raise SystemExit(f"brand rule no longer matches {rel}: {old[:80]!r} (update aira/brand.py)")
+            text = text.replace(old, new)
+        f.write_text(text, encoding="utf-8")
+        if rel not in changed:
+            changed.append(rel)
     plist = tree / "app" / "Resources" / "Freefall-Info.plist"
     plist.write_bytes(brand_plist(plist.read_bytes()))
     changed.append(str(plist.relative_to(tree)))
