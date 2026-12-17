@@ -121,6 +121,9 @@ if [ "$INSTALL" = 1 ]; then
   "$V/.venv/bin/python" -c 'import json, sys; json.dump({"python": sys.argv[1], "root": sys.argv[2]}, open(sys.argv[3], "w"), indent=2)' \
     "$V/.venv/bin/python" "$V" "$FF_SUPPORT/brain.json"
   printf '%s\n' "$ID" > "$SUPPORT/installed"
+  # A path that stays the same across builds, for MCP setups outside AIRA (AIRA Workspace's bots):
+  # "$SUPPORT/current/.venv/bin/python" -m freefall mcp
+  ln -sfn "versions/$ID" "$SUPPORT/current"
   echo "    /Applications/AIRA Mini.app (brain: $V)"
 fi
 
