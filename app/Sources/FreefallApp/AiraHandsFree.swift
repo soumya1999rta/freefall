@@ -31,7 +31,7 @@ enum AiraMiniSettings {
 
 struct AiraHandsFreeSection: View {
     @ObservedObject var state: AppState
-    @State private var on = AiraMiniSettings.handsFree()
+    @ViewState private var on = AiraMiniSettings.handsFree()
 
     var body: some View {
         Section(header: FormHeader("Hands-free")) {

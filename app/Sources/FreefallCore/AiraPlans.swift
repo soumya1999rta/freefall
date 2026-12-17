@@ -7,6 +7,9 @@ public enum AiraPlans {
     public static let providerName = "AIRA plans"
     /// What the disclosure names: the screen goes to whichever of his plans answers.
     public static let recipients = "Anthropic, OpenAI or Google (your own plans)"
+    /// Only the branded app (aira/brand.py sets this bundle id) changes upstream's choices; upstream's tests and an
+    /// unbranded build keep upstream's behaviour.
+    public static var isAiraMini: Bool { Bundle.main.bundleIdentifier == "app.aira.mini" }
 
     /// True when AIRA Workspace has Claude or Codex accounts, or the Gemini CLI has been set up on this Mac.
     public static func available(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
@@ -19,7 +22,8 @@ public enum AiraPlans {
 
     /// The first model: his plans when there are any, else upstream's pick.
     public static func firstWorking(_ upstream: (provider: String, model: String),
-                                    available: Bool = AiraPlans.available()) -> (provider: String, model: String) {
+                                    available: Bool = AiraPlans.isAiraMini && AiraPlans.available())
+        -> (provider: String, model: String) {
         available ? (providerName, "default") : upstream
     }
 }

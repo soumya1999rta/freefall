@@ -508,7 +508,7 @@ final class AppState: ObservableObject {
         privateApp = d.string(forKey: "privateApp") ?? ""
         consent = Disclosure.Consent()
         speechModel = LocalSpeechModel.named(d.string(forKey: "speechModel"))?.id
-            ?? (d.object(forKey: "speechModel") == nil ? "parakeet:v3" : "")  // AIRA: speech on this Mac unless he picks Cloud
+            ?? (AiraPlans.isAiraMini && d.object(forKey: "speechModel") == nil ? "parakeet:v3" : "")  // AIRA: on this Mac
         liveProvider = LiveProviders.forApp(d.string(forKey: "liveProvider"))
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
         updateDaily = d.bool(forKey: "updateDailyCheck")  // off unless turned on
