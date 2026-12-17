@@ -26,6 +26,8 @@ LINK_DIR = Path.home() / "Library" / "Application Support" / "AIRA" / "mini"
 SOCKET = LINK_DIR / "aira.sock"
 TOKEN = LINK_DIR / "token"
 ANSWER_S = 20 * 60  # AIRA may work for a while (a document, a search); she answers when done
+AIRA_APP = Path("/Applications/AIRA.app")
+OPEN_WAIT_S = 60  # AIRA opening in the background takes about 10-30 s on this Mac
 MAX_TEXT = 2000
 
 _SCREEN_FIRST = re.compile(
@@ -101,6 +103,63 @@ async def ask(text: str, *, socket_path: Path = SOCKET, token_path: Path = TOKEN
     return str(reply.get("text") or "Done.")
 
 
+async def ping(*, socket_path: Path | None = None, token_path: Path | None = None) -> bool:
+    """True when AIRA's door is open and answers (a socket left by a crash does not count)."""
+    try:
+        token = (token_path or TOKEN).read_text().strip()
+        reader, writer = await asyncio.open_unix_connection(str(socket_path or SOCKET))
+    except OSError:
+        return False
+    try:
+        writer.write((json.dumps({"token": token, "op": "ping"}) + "\n").encode())
+        await writer.drain()
+        async with asyncio.timeout(3):
+            reply = json.loads(await reader.readline() or b"{}")
+        return isinstance(reply, dict) and reply.get("ok") is True
+    except (OSError, ValueError, TimeoutError):
+        return False
+    finally:
+        writer.close()
+
+
+async def _launch(app: Path) -> bool:
+    proc = await asyncio.create_subprocess_exec(
+        "/usr/bin/open",
+        "-g",
+        "-a",
+        str(app),
+        "--args",
+        "--background",
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    return await proc.wait() == 0
+
+
+async def open_aira(
+    *,
+    app: Path | None = None,
+    wait_s: float = OPEN_WAIT_S,
+    poll_s: float = 0.5,
+    is_open: Any = None,
+    launch: Any = None,
+) -> bool:
+    """AIRA is closed: open her in the background (no window, nothing in front of him) and wait for her door."""
+    app = app or AIRA_APP
+    if settings().get("open_aira", True) is False or not app.exists():
+        return False
+    if not await (launch or _launch)(app):
+        return False
+    check = is_open or ping
+    try:
+        async with asyncio.timeout(wait_s):
+            while not await check():
+                await asyncio.sleep(poll_s)
+    except TimeoutError:
+        return False
+    return True
+
+
 def spoken(text: str, limit: int = 400) -> str:
     """Her answer as Mini says it: plain words, no markdown, not too long."""
     t = re.sub(r"[*_`#>]+", "", text)
@@ -128,7 +187,14 @@ async def run(session: Any, t: Any, text: str) -> None:
     try:
         await session.publish_tasks()
         await session.label("Asking AIRA")
-        answer = await ask(text)
+        try:
+            answer = await ask(text)
+        except NotRunning:
+            await session.label("Opening AIRA")
+            if not await open_aira():
+                raise
+            await session.label("Asking AIRA")
+            answer = await ask(text)
         session.tasks.note("AIRA: " + spoken(answer, 1000), t.id)
         await session.emit("say", text=spoken(answer))
     except asyncio.CancelledError:

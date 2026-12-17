@@ -173,8 +173,13 @@ def test_nothing_is_handed_over_when_mini_does_not_act_or_he_turned_it_off(monke
     assert aira_link.maybe_start(Session(), "remind me at 6") is None
 
 
-def test_when_aira_is_closed_he_is_told(monkeypatch):
+def test_when_aira_is_closed_and_cannot_be_opened_he_is_told(monkeypatch):
     monkeypatch.setattr(aira_link, "settings", lambda: {})
+
+    async def cannot(**k):
+        return False
+
+    monkeypatch.setattr(aira_link, "open_aira", cannot)
 
     async def closed(text, **k):
         raise aira_link.NotRunning("AIRA is not open on this Mac.")
@@ -190,3 +195,83 @@ def test_when_aira_is_closed_he_is_told(monkeypatch):
     s = asyncio.run(go())
     assert ("error", {"code": "aira", "message": "AIRA is not open on this Mac."}) in s.emitted
     assert s.stopped == {1} and s.tasks.finished == [1]
+
+
+def test_when_aira_is_closed_mini_opens_her_in_the_background_and_asks_again(monkeypatch):
+    monkeypatch.setattr(aira_link, "settings", lambda: {})
+    calls = []
+
+    async def ask_once_closed(text, **k):
+        calls.append(text)
+        if len(calls) == 1:
+            raise aira_link.NotRunning("AIRA is not open on this Mac.")
+        return "Done, I will remind you at 6."
+
+    async def opened(**k):
+        calls.append("opened")
+        return True
+
+    monkeypatch.setattr(aira_link, "ask", ask_once_closed)
+    monkeypatch.setattr(aira_link, "open_aira", opened)
+
+    async def go():
+        s = Session()
+        aira_link.maybe_start(s, "remind me at 6")
+        await s.job
+        return s
+
+    s = asyncio.run(go())
+    assert calls == ["remind me at 6", "opened", "remind me at 6"]
+    assert ("say", {"text": "Done, I will remind you at 6."}) in s.emitted
+    assert s.labels == ["Asking AIRA", "Opening AIRA", "Asking AIRA", "Listening"]
+
+
+def test_open_aira_launches_in_the_background_and_waits_for_her_door(monkeypatch, tmp_path):
+    monkeypatch.setattr(aira_link, "settings", lambda: {})
+    app = tmp_path / "AIRA.app"
+    launched = []
+
+    async def launch(a):
+        launched.append(a)
+        return True
+
+    answers = iter([False, False, True])
+
+    async def is_open():
+        return next(answers)
+
+    # Not installed: nothing is launched.
+    assert asyncio.run(aira_link.open_aira(app=app, launch=launch, is_open=is_open, poll_s=0)) is False
+    assert launched == []
+    app.mkdir()
+    assert asyncio.run(aira_link.open_aira(app=app, launch=launch, is_open=is_open, poll_s=0)) is True
+    assert launched == [app]
+
+    async def never():
+        return False
+
+    assert asyncio.run(aira_link.open_aira(app=app, launch=launch, is_open=never, wait_s=0.05, poll_s=0.01)) is False
+    monkeypatch.setattr(aira_link, "settings", lambda: {"open_aira": False})
+    assert asyncio.run(aira_link.open_aira(app=app, launch=launch, is_open=is_open, poll_s=0)) is False
+    assert len(launched) == 2
+
+
+def test_ping_needs_her_answer_not_just_a_socket_file():
+    d = short_dir()
+    (d / "token").write_text("t0k3n")
+    assert asyncio.run(aira_link.ping(socket_path=d / "s", token_path=d / "token")) is False
+    seen = []
+
+    async def handle(reader, writer):
+        seen.append(json.loads(await reader.readline()))
+        writer.write(b'{"ok": true, "name": "AIRA"}\n')
+        await writer.drain()
+        writer.close()
+
+    async def go():
+        server = await asyncio.start_unix_server(handle, path=str(d / "s"))
+        async with server:
+            return await aira_link.ping(socket_path=d / "s", token_path=d / "token")
+
+    assert asyncio.run(go()) is True
+    assert seen == [{"token": "t0k3n", "op": "ping"}]
