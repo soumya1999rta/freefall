@@ -68,7 +68,10 @@ step "build (upstream's installer, on the branded copy)"
 
 if [ "$TEST" = 1 ]; then
   step "brain tests on the branded copy"
-  ( cd "$V" && .venv/bin/python -m pip install --quiet -e ".[dev]" 2>/dev/null || true; .venv/bin/python -m pytest -q -x tests aira/tests ) || fail "tests failed"
+  # uv's environments have no pip (as in upstream's Makefile: pip first, then uv).
+  ( cd "$V" && { .venv/bin/python -m pip install --quiet --disable-pip-version-check -e ".[dev]" 2>/dev/null \
+      || uv pip install --quiet --python .venv/bin/python -e ".[dev]"; } \
+    && .venv/bin/python -m pytest -q -p no:cacheprovider tests aira/tests ) || fail "tests failed"
 fi
 
 if [ -n "$KEEP" ]; then cp "$KEEP" "$FF_SUPPORT/brain.json"; rm -f "$KEEP"; elif [ "$INSTALL" = 0 ]; then rm -f "$FF_SUPPORT/brain.json"; fi
