@@ -102,6 +102,8 @@ if [ -f "$FACE" ]; then
   rm -rf "$T"
   echo "    her face for the cursor"
 fi
+# The MIT licence of the project AIRA Mini is built on travels inside the app, as the licence asks.
+cp "$V/LICENSE" "$B/AIRA Mini.app/Contents/Resources/LICENSE.txt"
 codesign --force --options runtime --entitlements "$V/app/Resources/Freefall.entitlements" --sign "$SIGN_ID" "$B/AIRA Mini.app"
 codesign --verify --strict "$B/AIRA Mini.app"
 printf '%s\n' "$ID" > "$SUPPORT/last-build"

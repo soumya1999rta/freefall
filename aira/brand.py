@@ -51,7 +51,7 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
     "app/Sources/FreefallApp/SettingsView.swift": [
         (
             "Version \\(Freefall.version). Open source, model-agnostic.",
-            "Version \\(Freefall.version). AIRA's small, fast form. Based on Freefall by Walid Boulanouar (MIT).",
+            "Version \\(Freefall.version). AIRA's small, fast form.",
         ),
     ],
     # Hands-free "AIRA, …" listens in the brain: it needs the microphone library (upstream's `voice` extra).
@@ -190,11 +190,19 @@ def night_rules() -> dict[str, list[tuple[str, str]]]:
             (
                 "    func applicationDidFinishLaunching(_ n: Notification) {\n",
                 "    func applicationDidFinishLaunching(_ n: Notification) {\n"
-                "        NSApp.appearance = NSAppearance(named: .darkAqua)  // always night, like AIRA\n",
+                "        NSApp.appearance = NSAppearance(named: .darkAqua)  // always night, like AIRA\n"
+                "        DistributedNotificationCenter.default().addObserver(self, selector: #selector(openFromAIRA(_:)), "
+                'name: Notification.Name("app.aira.mini.open"), object: nil)\n',
             ),
             (
                 "        w.styleMask = style\n        w.title = title\n",
                 "        w.styleMask = style\n        w.title = title\n        w.backgroundColor = NSColor(hex: 0x070F22)\n",
+            ),
+            (
+                '    @objc func openSettingsWindow() { show("settings") }\n',
+                '    @objc func openSettingsWindow() { show("settings") }\n'
+                "    /// AIRA › AIRA Mini › Settings: opens this app's own Settings or History window.\n"
+                '    @objc func openFromAIRA(_ n: Notification) { show((n.object as? String) == "history" ? "history" : "settings") }\n',
             ),
             (
                 "NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()",

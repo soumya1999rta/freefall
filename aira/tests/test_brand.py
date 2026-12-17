@@ -110,10 +110,10 @@ def test_the_real_tree_brands_completely_and_still_compiles(tmp_path):
         'Hi, I\'m AIRA. Hold the talk keys, or say \\"AIRA, …\\"'
         in (tree / "app/Sources/FreefallApp/AppState.swift").read_text()
     )
-    assert (
-        "Based on Freefall by Walid Boulanouar (MIT)"
-        in (tree / "app/Sources/FreefallApp/SettingsView.swift").read_text()
-    )
+    settings = (tree / "app/Sources/FreefallApp/SettingsView.swift").read_text()
+    assert "AIRA's small, fast form." in settings and "Based on Freefall" not in settings
+    main = (tree / "app/Sources/FreefallApp/main.swift").read_text()
+    assert "@objc func openFromAIRA(_ n: Notification)" in main and 'Notification.Name("app.aira.mini.open")' in main
     theme = (tree / "app/Sources/FreefallClient/UI/Theme.swift").read_text()
     assert "public static let canopy = dynamic(0x377CFF, 0x377CFF)" in theme
     assert "public static let surface = dynamic(0x0B1732, 0x0B1732)" in theme
