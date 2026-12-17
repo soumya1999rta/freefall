@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import aira_handsfree, draw, instant  # AIRA: aira_handsfree
+from .. import aira_handsfree, aira_link, draw, instant  # AIRA: aira_handsfree, aira_link
 from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
@@ -1103,6 +1103,10 @@ class Session:
                 not self.private_capture or routine.target != self.target_app or (mode or self.mode) == "guide"
             ):
                 raise ValueError("share the routine's target app in an acting mode or dry-run")
+        # AIRA: a request of his that is big AIRA's (reminders, chats, Planner, memory) goes to her (aira_link.py).
+        if routine is None and key is None and provider is None and user:
+            if (handed := aira_link.maybe_start(self, text, mode)) is not None:
+                return handed
         # Instant commands ("scroll down", "next tab", ...) run without a model.
         # A task re-activated from the list or sent to a named provider is
         # always planned by the model.

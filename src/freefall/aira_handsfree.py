@@ -46,9 +46,9 @@ WAKE = re.compile(
 WAKE_WEAK = re.compile(r"^\s*" + _HEY + r"(?:era|error|erra)\s*,\s*", re.IGNORECASE)
 
 
-def settings(path: Path = SETTINGS) -> dict:
+def settings(path: Path | None = None) -> dict:
     try:
-        d = json.loads(path.read_text())
+        d = json.loads((path or SETTINGS).read_text())
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -64,9 +64,9 @@ def wake_split(text: str) -> tuple[bool, str]:
     return bool(rest), rest
 
 
-def big_aira_listening(path: Path = BIG_AIRA_MIC, now: Callable[[], float] = time.time) -> bool:
+def big_aira_listening(path: Path | None = None, now: Callable[[], float] = time.time) -> bool:
     try:
-        return now() - float(json.loads(path.read_text()).get("at", 0)) < 10
+        return now() - float(json.loads((path or BIG_AIRA_MIC).read_text()).get("at", 0)) < 10
     except (OSError, ValueError, TypeError, AttributeError):
         return False
 

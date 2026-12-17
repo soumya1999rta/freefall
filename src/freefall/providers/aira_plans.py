@@ -50,9 +50,9 @@ class Plan:
         return f"{self.kind}:{self.home}"
 
 
-def settings(path: Path = SETTINGS) -> dict:
+def settings(path: Path | None = None) -> dict:
     try:
-        d = json.loads(path.read_text())
+        d = json.loads((path or SETTINGS).read_text())
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
